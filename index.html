@@ -763,7 +763,7 @@
       <div class="canvas-card">
         <div id="stageWrap">
           <canvas id="stage"></canvas>
-          <div class="canvas-hint">🖱️ ドラッグで移動（一度ぶつかり押し続けると乗り越し・外へ仮置きOK）｜ ダブルクリック / Rキーで90°回転</div>
+          <div class="canvas-hint">🖱️ ドラッグで移動（押し続けると乗り越し・仮置きOK）｜ ダブルクリック/ダブルタップで90°回転 ｜ ピンチ/ホイールで拡大縮小</div>
         </div>
         <div class="advice-bar" id="adviceBar"></div>
       </div>
@@ -2104,7 +2104,6 @@
         const it = state.items.find((x) => x.id === sel.dataset.zone);
         if (it) {
           it.zone = sel.value;
-          state.placements.filter((p) => p.itemId === it.id).forEach((p) => { p.zone = it.zone; });
           saveState();
           renderKPIs();
           draw();
@@ -2128,28 +2127,28 @@
   function renderKPIs() {
     const T = state.truck;
     const totalUnits = state.placements.reduce((s, p) => s + (p.tiers === 2 ? 2 : 1), 0);
-    const inTruck = state.placements.filter((p) => !p.unplaced && isInsideTruck(p, T));
-    const staged = state.placements.filter((p) => isStaged(p));
-    const unplaced = state.placements.filter((p) => p.unplaced);
+    const placedInTruck = state.placements.filter((p) => !p.unplaced && isInsideTruck(p, T));
+    const stagedList = state.placements.filter((p) => isStaged(p));
+    const unplacedList = state.placements.filter((p) => p.unplaced);
 
-    const inTruckUnits = inTruck.reduce((s, p) => s + (p.tiers === 2 ? 2 : 1), 0);
-    const stagedUnits = staged.reduce((s, p) => s + (p.tiers === 2 ? 2 : 1), 0);
-    const unplacedUnits = unplaced.reduce((s, p) => s + (p.tiers === 2 ? 2 : 1), 0);
+    const placedUnits = placedInTruck.reduce((s, p) => s + (p.tiers === 2 ? 2 : 1), 0);
+    const stagedUnits = stagedList.reduce((s, p) => s + (p.tiers === 2 ? 2 : 1), 0);
+    const unplacedUnits = unplacedList.reduce((s, p) => s + (p.tiers === 2 ? 2 : 1), 0);
 
-    const maxLen = inTruck.reduce((m, p) => Math.max(m, p.x + p.l), 0);
+    const maxLen = placedInTruck.reduce((m, p) => Math.max(m, p.x + p.l), 0);
     const margin = Math.max(0, T.L - maxLen);
-    const areaUsed = inTruck.reduce((s, p) => s + p.l * p.w, 0);
+    const areaUsed = placedInTruck.reduce((s, p) => s + p.l * p.w, 0);
     const areaPct = T.L * T.W > 0 ? Math.round((areaUsed / (T.L * T.W)) * 100) : 0;
 
-    document.getElementById('kpiCount').textContent = `${inTruckUnits} / ${totalUnits}`;
+    document.getElementById('kpiCount').textContent = `${placedUnits} / ${totalUnits}`;
     document.getElementById('kpiUnplaced').textContent = `未配置: ${unplacedUnits}個 / 仮置: ${stagedUnits}個`;
     document.getElementById('kpiLen').textContent = `${Math.round(maxLen)} mm`;
     document.getElementById('kpiMargin').textContent = `後方余白: ${Math.round(margin)} mm`;
     document.getElementById('kpiArea').textContent = `${areaPct}%`;
 
-    const weakMonitors = inTruck.filter((p) => {
+    const weakMonitors = placedInTruck.filter((p) => {
       if (!isMonitorItem(p.name)) return false;
-      const c = calcLongSideContact(p.x, p.y, p.l, p.w, inTruck, T, T.clearance, p.uid);
+      const c = calcLongSideContact(p.x, p.y, p.l, p.w, placedInTruck, T, T.clearance, p.uid);
       return c.bestSideRatio < 0.7;
     });
 
@@ -2158,23 +2157,22 @@
       adv.push('<span class="badge info">荷台はカラです。左のリストから数量を増やしてください</span>');
     } else {
       if (unplacedUnits > 0) adv.push(`<span class="badge warn">⚠️ ${unplacedUnits}個が積みきれません</span>`);
-      if (stagedUnits > 0) adv.push(`<span class="badge stage">📦 仮置き中: ${stagedUnits}個（トラック外）</span>`);
+      if (stagedUnits > 0) adv.push(`<span class="badge stage">📦 仮置き中: ${stagedUnits}個（ドラッグで荷台へ移動できます）</span>`);
       if (weakMonitors.length > 0) {
-        adv.push(`<span class="badge warn">⚠️ モニター${weakMonitors.length}枠の長手面が浮いています（折れ注意）</span>`);
-      } else if (inTruck.some((p) => isMonitorItem(p.name))) {
+        adv.push(`<span class="badge warn">⚠️ モニター${weakMonitors.length}個の長手面が浮いています（折れ注意）</span>`);
+      } else if (placedInTruck.some((p) => isMonitorItem(p.name))) {
         adv.push('<span class="badge ok">✅ モニター長手面 密着OK</span>');
       }
       if (unplacedUnits === 0 && stagedUnits === 0) adv.push('<span class="badge ok">✅ 全機材積載OK！</span>');
-      if (maxLen > 0) adv.push(`<span class="badge info">🎯 ラッシング目安: 奥から ${Math.round(maxLen)}mm 付近で固定</span>`);
+      adv.push(`<span class="badge info">🎯 ラッシング目安: 奥から ${Math.round(maxLen)}mm 付近で固定</span>`);
     }
     document.getElementById('adviceBar').innerHTML = adv.join(' ');
 
-    // Print sheet
     const ps = document.getElementById('printSheet');
-    const rows = inTruck
+    const rows = placedInTruck
       .slice()
       .sort((a, b) => a.x - b.x)
-      .map((p, i) => `<tr><td>${i + 1}</td><td>${p.name}</td><td>${p.l}×${p.w}×H${p.unitH || p.h}</td><td>${p.tiers === 2 ? '2段(2個)' : '1段(1個)'}</td><td>${p.zone}</td></tr>`)
+      .map((p, i) => `<tr><td>${i + 1}</td><td>${p.name}</td><td>${p.l}×${p.w}×H${p.unitH || p.h}</td><td>${p.tiers === 2 ? '2段' : '1段'}</td><td>${p.zone}</td></tr>`)
       .join('');
     ps.innerHTML = `<h3>積み込み指示書（積載長: ${Math.round(maxLen)}mm / 後方余白: ${Math.round(margin)}mm / 隙間: ${T.clearance}mm）</h3>
       <table><thead><tr><th>順</th><th>機材名</th><th>寸法(mm)</th><th>段数</th><th>エリア</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -2187,7 +2185,22 @@
     draw();
   }
 
-  // --- Pointer Interactions (Bump -> Over-pull to jump over items & truck bed walls) ---
+  // --- Pointer Interactions (Bump -> Over-pull, Double-Tap Rotate, Pinch Zoom) ---
+  const activePointers = new Map();
+  let pinch = null;
+  let lastTap = { time: 0, uid: null, x: 0, y: 0 };
+
+  function getPinchMetrics() {
+    const pts = Array.from(activePointers.values());
+    const dx = pts[0].clientX - pts[1].clientX;
+    const dy = pts[0].clientY - pts[1].clientY;
+    return {
+      dist: Math.hypot(dx, dy),
+      cx: (pts[0].clientX + pts[1].clientX) / 2,
+      cy: (pts[0].clientY + pts[1].clientY) / 2,
+    };
+  }
+
   function screenToWorld(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     const sx = clientX - rect.left;
@@ -2210,26 +2223,50 @@
   }
 
   canvas.addEventListener('pointerdown', (e) => {
+    activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+    // 2 fingers -> switch to pinch zoom
+    if (activePointers.size === 2) {
+      const m = getPinchMetrics();
+      pinch = {
+        startDist: Math.max(10, m.dist),
+        startZoom: cam.zoom,
+        startCx: m.cx,
+        startCy: m.cy,
+        origPanX: cam.panX,
+        origPanY: cam.panY,
+      };
+      drag = null;
+      stageWrap.classList.add('dragging');
+      return;
+    }
+    if (activePointers.size > 2) return;
+
     const pt = screenToWorld(e.clientX, e.clientY);
     const hit = hitItem(pt.x, pt.y);
-    canvas.setPointerCapture(e.pointerId);
     stageWrap.classList.add('dragging');
     if (hit) {
       drag = {
         mode: 'item',
+        pointerId: e.pointerId,
         targetUid: hit.uid,
         startWx: pt.x,
         startWy: pt.y,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
         origX: hit.x,
         origY: hit.y,
         startInside: isInsideTruck(hit),
         crossedBed: false,
         pushProgress: 0,
         blockedEdge: null,
+        moved: false,
       };
     } else {
       drag = {
         mode: 'pan',
+        pointerId: e.pointerId,
         startClientX: e.clientX,
         startClientY: e.clientY,
         origPanX: cam.panX,
@@ -2239,7 +2276,22 @@
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    }
+
+    // Pinch zoom & 2-finger pan
+    if (pinch && activePointers.size >= 2) {
+      const m = getPinchMetrics();
+      const ratio = m.dist / pinch.startDist;
+      cam.zoom = Math.max(0.4, Math.min(3.5, pinch.startZoom * ratio));
+      cam.panX = pinch.origPanX + (m.cx - pinch.startCx);
+      cam.panY = pinch.origPanY + (m.cy - pinch.startCy);
+      draw();
+      return;
+    }
+
+    if (!drag || drag.pointerId !== e.pointerId) return;
     if (drag.mode === 'pan') {
       cam.panX = drag.origPanX + (e.clientX - drag.startClientX);
       cam.panY = drag.origPanY + (e.clientY - drag.startClientY);
@@ -2247,6 +2299,10 @@
       return;
     }
     if (drag.mode !== 'item') return;
+
+    if (Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY) > 6) {
+      drag.moved = true;
+    }
 
     const pt = screenToWorld(e.clientX, e.clientY);
     const item = state.placements.find((p) => p.uid === drag.targetUid);
@@ -2338,9 +2394,32 @@
     draw();
   });
 
-  canvas.addEventListener('pointerup', () => {
-    if (drag && drag.mode === 'item') {
+  function endPointer(e) {
+    activePointers.delete(e.pointerId);
+    if (pinch && activePointers.size < 2) {
+      pinch = null;
+      stageWrap.classList.remove('dragging');
+      return;
+    }
+
+    if (drag && drag.mode === 'item' && drag.pointerId === e.pointerId) {
       const item = state.placements.find((p) => p.uid === drag.targetUid);
+      const isTap = !drag.moved;
+
+      // Double-tap rotation for touch devices
+      if (isTap && e.pointerType === 'touch' && item) {
+        const now = Date.now();
+        const closeEnough = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 36;
+        if (lastTap.uid === item.uid && (now - lastTap.time) < 380 && closeEnough) {
+          lastTap = { time: 0, uid: null, x: 0, y: 0 };
+          rotateItem(item);
+          drag = null;
+          stageWrap.classList.remove('dragging');
+          return;
+        }
+        lastTap = { time: now, uid: item.uid, x: e.clientX, y: e.clientY };
+      }
+
       if (item && hasItemOverlap(item.x, item.y, item.l, item.w, state.placements, item.uid, 0)) {
         const snap = findNearestFreeSpot(item.x, item.y, item.l, item.w, state.placements, item.uid);
         if (snap) {
@@ -2357,9 +2436,12 @@
       renderKPIs();
       draw();
     }
-    drag = null;
-    stageWrap.classList.remove('dragging');
-  });
+    if (drag && drag.pointerId === e.pointerId) drag = null;
+    if (activePointers.size === 0) stageWrap.classList.remove('dragging');
+  }
+
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
 
   canvas.addEventListener('dblclick', (e) => {
     const pt = screenToWorld(e.clientX, e.clientY);
