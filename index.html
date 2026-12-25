@@ -1,0 +1,2595 @@
+<title>トラック積み込みシミュレーター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&family=Orbitron:wght@600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #070B14;
+    --grid-line: rgba(0, 229, 255, 0.06);
+    --card: #0D1526;
+    --card-2: #111C33;
+    --ink: #E6F4FF;
+    --muted: #7FA0BE;
+    --border: rgba(0, 229, 255, 0.35);
+    --border-strong: rgba(0, 229, 255, 0.65);
+    --cyan: #00E5FF;
+    --mint: #00FFA3;
+    --amber: #FFB300;
+    --coral: #FF4D6D;
+    --purple: #A78BFA;
+    --shadow: 0 0 18px rgba(0, 229, 255, 0.08);
+    --chamfer: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    --chamfer-sm: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: "Noto Sans JP", "JetBrains Mono", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-weight: 500;
+    color: var(--ink);
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 28px 28px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Custom Dark Scrollbar */
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: #070B14; }
+  ::-webkit-scrollbar-thumb { background: rgba(0, 229, 255, 0.35); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(0, 229, 255, 0.65); }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    background: linear-gradient(90deg, #091224 0%, #0E1B33 55%, #11162A 100%);
+    border-bottom: 1px solid var(--border-strong);
+    box-shadow: 0 2px 18px rgba(0, 229, 255, 0.14);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    position: relative;
+  }
+  header::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: -1px;
+    height: 2px;
+    background: linear-gradient(90deg, var(--cyan), transparent 35%, transparent 65%, var(--amber));
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-badge {
+    width: 38px;
+    height: 38px;
+    clip-path: var(--chamfer-sm);
+    background: rgba(0, 229, 255, 0.14);
+    border: 1px solid var(--cyan);
+    box-shadow: inset 0 0 12px rgba(0, 229, 255, 0.35);
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #F0FAFF;
+    letter-spacing: 0.06em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand h1::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--mint);
+    box-shadow: 0 0 8px var(--mint);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .brand p {
+    margin: 1px 0 0 0;
+    font-size: 10.5px;
+    font-weight: 400;
+    color: var(--cyan);
+    font-family: "JetBrains Mono", "Noto Sans JP", sans-serif;
+    letter-spacing: 0.04em;
+    opacity: 0.85;
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    clip-path: var(--chamfer-sm);
+    border: 1px solid var(--border);
+    background: var(--card-2);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, box-shadow 0.12s, transform 0.08s;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    border-color: var(--cyan);
+    background: rgba(0, 229, 255, 0.15);
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.35);
+    transform: translateY(-1px);
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-yellow { border-color: var(--amber); color: #FFE69C; background: rgba(255, 179, 0, 0.14); font-weight: 700; }
+  .btn-yellow:hover { background: rgba(255, 179, 0, 0.28); box-shadow: 0 0 12px rgba(255, 179, 0, 0.4); }
+  .btn-sky { border-color: var(--cyan); color: #CFF9FF; background: rgba(0, 229, 255, 0.18); font-weight: 700; }
+  .btn-sky:hover { background: rgba(0, 229, 255, 0.32); }
+  .btn-coral { border-color: var(--coral); color: #FFD0DA; background: rgba(255, 77, 109, 0.18); font-weight: 700; }
+  .btn-coral:hover { background: rgba(255, 77, 109, 0.32); box-shadow: 0 0 12px rgba(255, 77, 109, 0.4); }
+  .btn-mint { border-color: var(--mint); color: #C9FFE9; background: rgba(0, 255, 163, 0.15); font-weight: 700; }
+  .btn-mint:hover { background: rgba(0, 255, 163, 0.28); box-shadow: 0 0 12px rgba(0, 255, 163, 0.4); }
+  .btn-purple { border-color: var(--purple); color: #EAE1FF; background: rgba(167, 139, 250, 0.16); font-weight: 700; }
+  .btn-purple:hover { background: rgba(167, 139, 250, 0.30); }
+  .btn-sm { padding: 4px 9px; font-size: 11px; font-weight: 500; }
+  .btn-icon { width: 28px; height: 28px; padding: 0; justify-content: center; }
+
+  /* Main Layout */
+  .main {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 396px;
+    max-width: 100%;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    background: rgba(9, 15, 29, 0.92);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: width 0.2s ease, opacity 0.2s ease;
+  }
+  .sidebar.collapsed {
+    width: 0;
+    border-right: none;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    clip-path: var(--chamfer);
+    box-shadow: var(--shadow);
+    padding: 10px 12px;
+    position: relative;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0;
+    width: 18px; height: 2px;
+    background: var(--cyan);
+  }
+  .card-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--cyan);
+    letter-spacing: 0.04em;
+    margin: 0 0 8px 0;
+    padding-bottom: 5px;
+    border-bottom: 1px solid rgba(0, 229, 255, 0.18);
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  /* Inputs */
+  select, input[type="text"], input[type="number"], textarea {
+    font-family: "JetBrains Mono", "Noto Sans JP", sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink);
+    background: #080E1B;
+    border: 1px solid rgba(0, 229, 255, 0.3);
+    border-radius: 3px;
+    padding: 4px 7px;
+    outline: none;
+  }
+  select:focus, input:focus, textarea:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.2);
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .field label {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-bottom: 2px;
+    letter-spacing: 0.03em;
+  }
+  .field input, .field select { width: 100%; }
+
+  /* Preset chips */
+  .preset-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-height: 118px;
+    overflow-y: auto;
+    padding: 2px 0;
+  }
+  .chip {
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    background: rgba(0, 229, 255, 0.06);
+    color: var(--ink);
+    clip-path: var(--chamfer-sm);
+    padding: 3px 9px;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .chip:hover {
+    background: rgba(0, 229, 255, 0.22);
+    border-color: var(--cyan);
+    color: #fff;
+  }
+
+  /* Equipment list */
+  .eq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .eq-row {
+    border: 1px solid rgba(0, 229, 255, 0.22);
+    border-left: 3px solid var(--cyan);
+    background: rgba(14, 24, 46, 0.85);
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .eq-row:hover {
+    border-color: rgba(0, 229, 255, 0.55);
+    background: rgba(18, 32, 60, 0.95);
+  }
+  .eq-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .eq-name-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    flex-shrink: 0;
+  }
+  .eq-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: #F0F8FF;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .eq-dim {
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--muted);
+    font-family: "JetBrains Mono", sans-serif;
+  }
+  .eq-tag {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 5px;
+    border-radius: 2px;
+    font-size: 9px;
+    font-weight: 500;
+    border: 1px solid currentColor;
+  }
+  .eq-tag.mon { color: #FFB300; background: rgba(255, 179, 0, 0.12); }
+  .eq-tag.stk { color: #00E5FF; background: rgba(0, 229, 255, 0.12); }
+  .eq-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .qty-box {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border);
+    background: #080E1B;
+  }
+  .qty-btn {
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: rgba(0, 229, 255, 0.16);
+    color: var(--cyan);
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .qty-btn:hover { background: rgba(0, 229, 255, 0.32); color: #fff; }
+  .qty-input {
+    width: 34px !important;
+    height: 24px;
+    border: none !important;
+    border-left: 1px solid var(--border) !important;
+    border-right: 1px solid var(--border) !important;
+    border-radius: 0 !important;
+    text-align: center;
+    padding: 0 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    color: var(--ink) !important;
+    background: #080E1B !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .mini-select {
+    font-size: 10.5px !important;
+    font-weight: 500 !important;
+    padding: 2px 4px !important;
+  }
+
+  /* Workspace */
+  .workspace {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    padding: 10px;
+    gap: 8px;
+  }
+  .workspace.fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    background: var(--bg);
+    padding: 12px;
+  }
+
+  /* KPI Bar (3 cards) */
+  .kpi-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .kpi {
+    border: 1px solid var(--border);
+    clip-path: var(--chamfer-sm);
+    padding: 8px 12px;
+    background: var(--card);
+    position: relative;
+  }
+  .kpi::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--cyan);
+  }
+  .kpi.sky::before { background: var(--cyan); }
+  .kpi.yellow::before { background: var(--amber); }
+  .kpi.mint::before { background: var(--mint); }
+  .kpi-label {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+  .kpi-val {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    font-family: "Orbitron", "JetBrains Mono", sans-serif;
+    font-variant-numeric: tabular-nums;
+    color: #F4FBFF;
+  }
+  .kpi.yellow .kpi-val { color: #FFD166; }
+  .kpi.mint .kpi-val { color: var(--mint); }
+  .kpi-sub { font-size: 10.5px; font-weight: 400; color: var(--muted); }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    background: var(--card);
+    border: 1px solid var(--border);
+    clip-path: var(--chamfer-sm);
+    padding: 6px 10px;
+    flex-shrink: 0;
+  }
+  .tb-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tab {
+    padding: 4px 12px;
+    clip-path: var(--chamfer-sm);
+    border: 1px solid rgba(0, 229, 255, 0.25);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .tab.active {
+    background: rgba(0, 229, 255, 0.2);
+    border-color: var(--cyan);
+    color: #fff;
+    font-weight: 700;
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.3);
+  }
+
+  /* Canvas Stage */
+  .canvas-card {
+    flex: 1;
+    min-height: 300px;
+    position: relative;
+    background: #080E1A;
+    border: 1px solid var(--border-strong);
+    clip-path: var(--chamfer);
+    box-shadow: inset 0 0 32px rgba(0, 229, 255, 0.06);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  #stageWrap {
+    flex: 1;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    cursor: grab;
+  }
+  #stageWrap.dragging { cursor: grabbing; }
+  canvas#stage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+  .canvas-hint {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    background: rgba(8, 14, 26, 0.88);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    color: #B7DAEF;
+    clip-path: var(--chamfer-sm);
+    padding: 4px 10px;
+    font-size: 10.5px;
+    font-weight: 500;
+    pointer-events: none;
+    max-width: calc(100% - 20px);
+  }
+  .advice-bar {
+    padding: 6px 12px;
+    background: #0B1324;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 2px;
+    border: 1px solid var(--border);
+    font-size: 10.5px;
+    font-weight: 500;
+    background: rgba(0, 229, 255, 0.08);
+    color: var(--ink);
+  }
+  .badge.warn { border-color: var(--coral); background: rgba(255, 77, 109, 0.18); color: #FFD0DA; }
+  .badge.ok { border-color: var(--mint); background: rgba(0, 255, 163, 0.15); color: #C9FFE9; }
+  .badge.info { border-color: var(--cyan); background: rgba(0, 229, 255, 0.14); color: #CFF9FF; }
+  .badge.stage { border-color: var(--amber); background: rgba(255, 179, 0, 0.16); color: #FFE69C; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    background: #0D1526;
+    color: var(--cyan);
+    border: 1px solid var(--cyan);
+    clip-path: var(--chamfer-sm);
+    padding: 8px 16px;
+    font-size: 12px;
+    font-weight: 500;
+    box-shadow: 0 0 16px rgba(0, 229, 255, 0.35);
+    z-index: 1200;
+    display: none;
+  }
+  .toast.show { display: block; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(3, 7, 14, 0.72);
+    backdrop-filter: blur(3px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 16px;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    background: var(--card);
+    border: 1px solid var(--cyan);
+    clip-path: var(--chamfer);
+    box-shadow: 0 0 32px rgba(0, 229, 255, 0.25);
+    width: 100%;
+    max-width: 480px;
+    padding: 16px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal h2 {
+    margin: 0 0 10px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--cyan);
+    letter-spacing: 0.04em;
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .app { height: auto; min-height: 100vh; overflow: visible; }
+    .main { flex-direction: column; overflow: visible; }
+    .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); max-height: 460px; }
+    .sidebar.collapsed { max-height: 0; border-bottom: none; }
+    .canvas-card { min-height: 520px; }
+    .kpi-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  /* Print */
+  @media print {
+    body { background: #fff !important; color: #1E293B !important; }
+    header, .sidebar, .toolbar, .canvas-hint, .modal-backdrop, .toast { display: none !important; }
+    .app, .main, .workspace, .canvas-card { height: auto !important; overflow: visible !important; border: none !important; clip-path: none !important; box-shadow: none !important; }
+    #printSheet { display: block !important; margin-top: 12px; color: #0F172A; }
+    canvas#stage { max-height: 620px; }
+  }
+  #printSheet { display: none; }
+  #printSheet table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  #printSheet th, #printSheet td { border: 1px solid #334155; padding: 4px 6px; text-align: left; }
+  #printSheet th { background: #E2E8F0; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-badge">🚚</div>
+      <div>
+        <h1>トラック積み込みシミュレーター</h1>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-yellow" id="btnToggleSidebar">◀ パネル開閉</button>
+      <button class="btn btn-mint" id="btnAutoPack">✨ 自動配置</button>
+      <button class="btn btn-sky" id="btnCompact">⬆️ 前へ詰める</button>
+      <button class="btn btn-coral" id="btnClearTruck">🧹 荷台をカラにする</button>
+      <button class="btn" id="btnExportPng">🖼️ PNG</button>
+      <button class="btn" id="btnPrint">🖨️ 印刷</button>
+      <button class="btn" id="btnExportJson">💾 保存JSON</button>
+      <button class="btn" id="btnImportJson">📂 読込</button>
+      <input type="file" id="fileJson" accept=".json,application/json" hidden />
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-scroll">
+        <!-- Truck Config -->
+        <section class="card">
+          <h2 class="card-title">🚛 トラック・積付ルール</h2>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <div class="field">
+              <label>車種プリセット</label>
+              <select id="truckPreset"></select>
+            </div>
+            <div class="field">
+              <label>クリアランス (隙間)</label>
+              <select id="clearanceSelect">
+                <option value="0">0mm (密着・ラッシング)</option>
+                <option value="10">10mm</option>
+                <option value="20">20mm</option>
+                <option value="50">50mm</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-3" style="margin-bottom:6px;">
+            <div class="field"><label>荷台幅 W(mm)</label><input type="number" id="truckW" min="1000" step="10" /></div>
+            <div class="field"><label>荷台長 D(mm)</label><input type="number" id="truckL" min="1000" step="10" /></div>
+            <div class="field"><label>荷台高 H(mm)</label><input type="number" id="truckH" min="1000" step="10" /></div>
+          </div>
+          <div class="field">
+            <label>自動配置戦略</label>
+            <select id="strategySelect">
+              <option value="lashing">ラッシング最適化 (前詰め・モニター長手面密着)</option>
+              <option value="zone_priority">優先順位・位置指定を重視</option>
+              <option value="large_first">大型サイズから順に配置</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- Presets -->
+        <section class="card">
+          <h2 class="card-title">
+            <span>⚡ クイック追加 (全22種)</span>
+            <button class="btn btn-sm btn-sky" id="btnAddCustom">＋ 新規</button>
+          </h2>
+          <div class="preset-wrap" id="presetWrap"></div>
+        </section>
+
+        <!-- Equipment List -->
+        <section class="card">
+          <h2 class="card-title">
+            <span>📦 積載リスト</span>
+            <span style="display:flex;gap:4px;">
+              <button class="btn btn-sm btn-purple" id="btnCsvOpen">📋 CSV貼付</button>
+              <button class="btn btn-sm btn-coral" id="btnClearList">カラ</button>
+              <button class="btn btn-sm" id="btnResetSample">初期戻し</button>
+            </span>
+          </h2>
+          <div class="eq-list" id="eqList"></div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Workspace -->
+    <main class="workspace" id="workspace">
+      <div class="kpi-bar">
+        <div class="kpi sky">
+          <div class="kpi-label">積載個数</div>
+          <div class="kpi-val" id="kpiCount">0 / 0</div>
+          <div class="kpi-sub" id="kpiUnplaced">未配置: 0個 / 仮置: 0個</div>
+        </div>
+        <div class="kpi yellow">
+          <div class="kpi-label">積載長 / 後方余白</div>
+          <div class="kpi-val" id="kpiLen">0 mm</div>
+          <div class="kpi-sub" id="kpiMargin">後方余白: 0 mm</div>
+        </div>
+        <div class="kpi mint">
+          <div class="kpi-label">床面積 使用率</div>
+          <div class="kpi-val" id="kpiArea">0%</div>
+          <div class="kpi-sub" id="kpiAreaSub">荷台対比</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="tb-group">
+          <button class="tab active" data-view="top">平面図 (縦・キャビン上)</button>
+          <button class="tab" data-view="side">側面図 (断面)</button>
+          <label style="font-size:11px;font-weight:500;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+            <input type="checkbox" id="chkZones" checked /> ゾーン線
+          </label>
+          <label style="font-size:11px;font-weight:500;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+            <input type="checkbox" id="chkBadges" checked /> バッジ
+          </label>
+        </div>
+        <div class="tb-group">
+          <button class="btn btn-sm" id="btnZoomOut">－</button>
+          <button class="btn btn-sm" id="btnZoomFit">フィット</button>
+          <button class="btn btn-sm" id="btnZoomIn">＋</button>
+          <button class="btn btn-sm btn-sky" id="btnFullscreen">⛶ 全画面</button>
+        </div>
+      </div>
+
+      <div class="canvas-card">
+        <div id="stageWrap">
+          <canvas id="stage"></canvas>
+          <div class="canvas-hint">🖱️ ドラッグで移動（一度ぶつかり押し続けると乗り越し・外へ仮置きOK）｜ ダブルクリック / Rキーで90°回転</div>
+        </div>
+        <div class="advice-bar" id="adviceBar"></div>
+      </div>
+
+      <div id="printSheet"></div>
+    </main>
+  </div>
+</div>
+
+<!-- Add/Edit Item Modal -->
+<div class="modal-backdrop" id="itemModal">
+  <div class="modal">
+    <h2 id="itemModalTitle">機材を追加</h2>
+    <div class="field" style="margin-bottom:8px;">
+      <label>機材名</label>
+      <input type="text" id="mName" placeholder="例: ZIZAI MG10 MG9" />
+    </div>
+    <div class="grid-3" style="margin-bottom:8px;">
+      <div class="field"><label>幅(mm)</label><input type="number" id="mW" min="50" /></div>
+      <div class="field"><label>奥行(mm)</label><input type="number" id="mD" min="50" /></div>
+      <div class="field"><label>高さ(mm)</label><input type="number" id="mH" min="50" /></div>
+    </div>
+    <div class="grid-3" style="margin-bottom:8px;">
+      <div class="field"><label>数量</label><input type="number" id="mQty" min="0" value="1" /></div>
+      <div class="field">
+        <label>段数 (対象9種)</label>
+        <select id="mStack">
+          <option value="1">1段</option>
+          <option value="2">2段</option>
+        </select>
+      </div>
+      <div class="field"><label>表示色</label><input type="color" id="mColor" value="#38BDF8" style="height:30px;padding:2px;" /></div>
+    </div>
+    <div class="grid-2" style="margin-bottom:12px;">
+      <div class="field">
+        <label>配置エリア</label>
+        <select id="mZone">
+          <option value="auto">おまかせ</option>
+          <option value="front">前側 (キャビン側)</option>
+          <option value="center">中央</option>
+          <option value="rear">後側 (扉側)</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn" id="mCancel">キャンセル</button>
+      <button class="btn btn-mint" id="mSave">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- CSV Modal -->
+<div class="modal-backdrop" id="csvModal">
+  <div class="modal">
+    <h2>📋 Excel / CSV 一括貼り付け</h2>
+    <p style="font-size:11px;font-weight:500;color:var(--muted);margin:0 0 6px;">
+      列順：名称, 幅(mm), 奥行(mm), 高さ(mm), 数量, 位置(前/中/後)
+    </p>
+    <textarea id="csvInput" rows="7" style="width:100%;margin-bottom:10px;" placeholder="ZIZAI MG10 MG9,630,1160,765,4,前&#10;ケーブルケース青,630,1160,765,2,前&#10;カゴ台車,670,840,1700,2,後"></textarea>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn" id="csvCancel">閉じる</button>
+      <button class="btn btn-purple" id="csvApply">取り込む</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'pop_truck_loader_v9_staging';
+  const OVERPULL_THRESHOLD_MM = 320; // 約320mm以上押し続けると壁や他荷物を乗り越える（誤乗り越え防止）
+  const SNAP_DEADZONE_MM = 30;       // 接触面でのブレ吸収デッドゾーン
+  const STAGE_MARGIN_MM = 2200;      // トラック外（左右・後ろ）の仮置き可能領域
+
+  // Exact 4 truck presets
+  const TRUCK_PRESETS = [
+    { id: '2t',     name: '2t',      W: 1770, L: 3150, H: 2080 },
+    { id: '3t',     name: '3t',      W: 2090, L: 4340, H: 2260 },
+    { id: '4t',     name: '4t',      W: 2330, L: 6310, H: 2320 },
+    { id: 'custom', name: 'カスタム', W: 2090, L: 4340, H: 2260 },
+  ];
+
+  // Exact 9 stackable cases
+  const STACKABLE_NAMES = new Set([
+    'ZIZAI MG10 MG9',
+    'MG12三角 MG13扇',
+    'ユニルミン2.6',
+    '新0.9',
+    'ケーブルケース青',
+    'ケーブルケースROE',
+    'ケーブルケース小',
+    'ケーブルケース中',
+    'HW431 2台入',
+  ]);
+
+  // All 22 exact equipment presets (no weight)
+  const ITEM_PRESETS = [
+    { name: 'ZIZAI MG10 MG9',   w: 630,  d: 1160, h: 765,  color: '#38BDF8', zone: 'front',  priority: 1, stackable: true },
+    { name: 'MG12三角 MG13扇',  w: 720,  d: 1190, h: 760,  color: '#0EA5E9', zone: 'front',  priority: 1, stackable: true },
+    { name: 'ユニルミン2.6',     w: 570,  d: 1160, h: 780,  color: '#2DD4BF', zone: 'front',  priority: 1, stackable: true },
+    { name: '新0.9',             w: 760,  d: 1610, h: 640,  color: '#818CF8', zone: 'front',  priority: 1, stackable: true },
+    { name: 'カゴ台車',          w: 670,  d: 840,  h: 1700, color: '#FB7185', zone: 'rear',   priority: 3, stackable: false },
+    { name: 'ケーブルケース青',  w: 630,  d: 1160, h: 765,  color: '#3B82F6', zone: 'front',  priority: 1, stackable: true },
+    { name: 'ケーブルケースROE', w: 780,  d: 1280, h: 580,  color: '#60A5FA', zone: 'center', priority: 2, stackable: true },
+    { name: 'ケーブルケース小',  w: 480,  d: 1090, h: 750,  color: '#93C5FD', zone: 'center', priority: 2, stackable: true },
+    { name: 'ケーブルケース中',  w: 650,  d: 1260, h: 590,  color: '#2563EB', zone: 'center', priority: 2, stackable: true },
+    { name: 'トランス',          w: 390,  d: 410,  h: 600,  color: '#FACC15', zone: 'rear',   priority: 3, stackable: false },
+    { name: 'HW431 2台入',       w: 405,  d: 1040, h: 740,  color: '#FB923C', zone: 'center', priority: 2, stackable: true },
+    { name: 'HW551 1台入',       w: 365,  d: 1325, h: 880,  color: '#F97316', zone: 'center', priority: 2, stackable: false },
+    { name: 'ME651 1台入',       w: 520,  d: 1550, h: 1020, color: '#F59E0B', zone: 'center', priority: 2, stackable: false },
+    { name: 'ME651 2台入',       w: 575,  d: 1550, h: 1020, color: '#EA580C', zone: 'center', priority: 2, stackable: false },
+    { name: 'ME501 1台入',       w: 370,  d: 1215, h: 820,  color: '#FDBA74', zone: 'center', priority: 2, stackable: false },
+    { name: 'E988 1台入',        w: 520,  d: 2290, h: 1450, color: '#EF4444', zone: 'front',  priority: 1, stackable: false },
+    { name: 'ME552 段ボール',    w: 150,  d: 1320, h: 820,  color: '#D6B88A', zone: 'rear',   priority: 3, stackable: false },
+    { name: 'HW752段ボール',     w: 190,  d: 1860, h: 1120, color: '#C7A26B', zone: 'rear',   priority: 3, stackable: false },
+    { name: 'ME431 段ボール',    w: 200,  d: 1120, h: 700,  color: '#E5CEAA', zone: 'rear',   priority: 3, stackable: false },
+    { name: 'smode',             w: 590,  d: 1170, h: 1270, color: '#A855F7', zone: 'front',  priority: 1, stackable: false },
+    { name: 'H15',               w: 560,  d: 800,  h: 1300, color: '#C084FC', zone: 'center', priority: 2, stackable: false },
+    { name: 'スフィア1500',      w: 1650, d: 1650, h: 2000, color: '#EC4899', zone: 'front',  priority: 1, stackable: false },
+  ];
+
+  const DEFAULT_QTY_MAP = {
+    'ZIZAI MG10 MG9': 6,
+    'カゴ台車': 1,
+    'ケーブルケース小': 1,
+    'トランス': 1,
+  };
+
+  // --- Helpers ---
+  const safeNum = (v, fallback = 0) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const safeInt = (v, fallback = 0) => Math.max(0, Math.round(safeNum(v, fallback)));
+  const uid = () => 'id_' + Math.random().toString(36).slice(2, 9);
+
+  function isStackableName(name) {
+    return STACKABLE_NAMES.has(String(name || '').trim());
+  }
+
+  function isMonitorItem(name) {
+    const n = String(name || '');
+    return /(HW431|HW551|ME651|ME501|E988|ME552|HW752|ME431)/i.test(n);
+  }
+
+  // Is the item completely inside the truck bed?
+  function isInsideTruck(p, T = state.truck) {
+    return p.x >= 0 && p.y >= 0 && p.x + p.l <= T.L && p.y + p.w <= T.W;
+  }
+
+  function isStaged(p) {
+    return !p.unplaced && !isInsideTruck(p);
+  }
+
+  function calcLongSideContact(x, y, l, w, placed, truck, gap, ignoreUid = null) {
+    const tol = Math.max(20, gap + 15);
+    const isLongAlongX = l >= w;
+    const longLen = isLongAlongX ? l : w;
+    let contact1 = 0;
+    let contact2 = 0;
+
+    if (isLongAlongX) {
+      if (y <= tol) contact1 = longLen;
+      if (truck.W - (y + w) <= tol) contact2 = longLen;
+      for (const q of placed) {
+        if (q.unplaced || q.uid === ignoreUid || !isInsideTruck(q, truck)) continue;
+        const ov = Math.max(0, Math.min(x + l, q.x + q.l) - Math.max(x, q.x));
+        if (ov <= 0) continue;
+        if (Math.abs((q.y + q.w) - y) <= tol) contact1 += ov;
+        if (Math.abs(q.y - (y + w)) <= tol) contact2 += ov;
+      }
+    } else {
+      if (x <= tol) contact1 = longLen;
+      if (truck.L - (x + l) <= tol) contact2 = longLen;
+      for (const q of placed) {
+        if (q.unplaced || q.uid === ignoreUid || !isInsideTruck(q, truck)) continue;
+        const ov = Math.max(0, Math.min(y + w, q.y + q.w) - Math.max(y, q.y));
+        if (ov <= 0) continue;
+        if (Math.abs((q.x + q.l) - x) <= tol) contact1 += ov;
+        if (Math.abs(q.x - (x + l)) <= tol) contact2 += ov;
+      }
+    }
+
+    const r1 = Math.min(1, contact1 / Math.max(1, longLen));
+    const r2 = Math.min(1, contact2 / Math.max(1, longLen));
+    return { totalRatio: (r1 + r2) / 2, bestSideRatio: Math.max(r1, r2), r1, r2 };
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function buildSampleItems() {
+    return ITEM_PRESETS
+      .filter((p) => (DEFAULT_QTY_MAP[p.name] || 0) > 0)
+      .map((p) => ({
+        id: uid(),
+        name: p.name,
+        w: p.w,
+        d: p.d,
+        h: p.h,
+        qty: DEFAULT_QTY_MAP[p.name],
+        color: p.color,
+        zone: p.zone || 'auto',
+        priority: p.priority || 2,
+        stackable: Boolean(p.stackable),
+        stackMode: p.stackable ? 2 : 1,
+      }));
+  }
+
+  function sanitizeTruck(t) {
+    const base = TRUCK_PRESETS[1]; // 3t default
+    const presetId = TRUCK_PRESETS.some((p) => p.id === String(t?.presetId)) ? String(t.presetId) : base.id;
+    return {
+      presetId,
+      L: Math.max(1000, safeInt(t?.L, base.L)),
+      W: Math.max(1000, safeInt(t?.W, base.W)),
+      H: Math.max(1000, safeInt(t?.H, base.H)),
+      clearance: Math.max(0, safeInt(t?.clearance, 0)),
+      strategy: ['lashing', 'zone_priority', 'large_first'].includes(t?.strategy) ? t.strategy : 'lashing',
+    };
+  }
+
+  function sanitizeItem(it) {
+    const name = String(it?.name || '機材').trim() || '機材';
+    const stackable = isStackableName(name);
+    const stackMode = stackable && Number(it?.stackMode) === 2 ? 2 : 1;
+    return {
+      id: it?.id ? String(it.id) : uid(),
+      name,
+      w: Math.max(50, safeInt(it?.w, 500)),
+      d: Math.max(50, safeInt(it?.d, 500)),
+      h: Math.max(50, safeInt(it?.h, 500)),
+      qty: Math.max(0, safeInt(it?.qty, 0)),
+      color: /^#[0-9a-fA-F]{6}$/.test(it?.color || '') ? it.color : '#38BDF8',
+      zone: ['auto', 'front', 'center', 'rear'].includes(it?.zone) ? it.zone : 'auto',
+      priority: [1, 2, 3].includes(Number(it?.priority)) ? Number(it.priority) : 2,
+      stackable,
+      stackMode,
+    };
+  }
+
+  // --- State ---
+  let state = {
+    truck: sanitizeTruck({ presetId: '3t', W: 2090, L: 4340, H: 2260 }),
+    items: buildSampleItems(),
+    placements: [],
+    view: 'top',
+    showZones: true,
+    showBadges: true,
+  };
+
+  let cam = { zoom: 1, panX: 0, panY: 0 };
+  let drag = null;
+  let editingId = null;
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('pop_truck_loader_v8_clean');
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        state.truck = sanitizeTruck(parsed.truck);
+        if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+          state.items = parsed.items.map(sanitizeItem);
+        }
+        if (Array.isArray(parsed.placements)) {
+          state.placements = parsed.placements;
+        }
+      }
+    } catch (_) {
+      state.truck = sanitizeTruck({ presetId: '3t', W: 2090, L: 4340, H: 2260 });
+      state.items = buildSampleItems();
+      state.placements = [];
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        truck: state.truck,
+        items: state.items,
+        placements: state.placements,
+      }));
+    } catch (_) {}
+  }
+
+  // --- Collision & Placement Helpers ---
+  function overlaps(ax, ay, al, aw, bx, by, bl, bw, gap = 0) {
+    return (
+      ax < bx + bl + gap &&
+      ax + al + gap > bx &&
+      ay < by + bw + gap &&
+      ay + aw + gap > by
+    );
+  }
+
+  function hasItemOverlap(x, y, l, w, placed, ignoreUid = null, gap = 0) {
+    for (const p of placed) {
+      if (p.unplaced || p.uid === ignoreUid) continue;
+      if (overlaps(x, y, l, w, p.x, p.y, p.l, p.w, gap)) return true;
+    }
+    return false;
+  }
+
+  function isValidPos(x, y, l, w, placed, ignoreUid = null, gapOverride = null) {
+    const T = state.truck;
+    const g = gapOverride === null ? T.clearance : gapOverride;
+    if (x < 0 || y < 0 || x + l > T.L || y + w > T.W) return false;
+    return !hasItemOverlap(x, y, l, w, placed, ignoreUid, g);
+  }
+
+  // Clamp coordinates to the outer staging bounds (cannot drag into the cabin area above x=0)
+  function clampToWorldBounds(x, y, l, w) {
+    const T = state.truck;
+    return {
+      x: Math.max(0, Math.min(T.L + STAGE_MARGIN_MM - l, x)),
+      y: Math.max(-STAGE_MARGIN_MM, Math.min(T.W + STAGE_MARGIN_MM - w, y)),
+    };
+  }
+
+  // Find a non-overlapping spot in the external staging area (left, right, or rear of the truck bed)
+  function findStagingSpot(l, w, placed) {
+    const T = state.truck;
+    const gap = 80;
+    const yLeft = -w - 220;
+    const yRight = T.W + 220;
+
+    // 1) Try right side then left side along the truck length (x: 0 .. T.L)
+    for (const sideY of [yRight, yLeft]) {
+      for (let x = 0; x + l <= T.L + STAGE_MARGIN_MM - 200; x += 60) {
+        if (!hasItemOverlap(x, sideY, l, w, placed, null, gap)) {
+          return { x, y: sideY };
+        }
+      }
+    }
+
+    // 2) Fallback: rear staging area behind the truck gate (x >= T.L + 220)
+    for (let x = T.L + 220; x + l <= T.L + STAGE_MARGIN_MM; x += 60) {
+      for (let y = -STAGE_MARGIN_MM + 200; y + w <= T.W + STAGE_MARGIN_MM - 200; y += 60) {
+        if (!hasItemOverlap(x, y, l, w, placed, null, gap)) {
+          return { x, y };
+        }
+      }
+    }
+
+    return null;
+  }
+
+  // Find the nearest non-overlapping spot around (targetX, targetY) when dropping an item
+  function findNearestFreeSpot(targetX, targetY, l, w, placed, ignoreUid = null) {
+    const step = 20;
+    const maxRadius = 1200;
+    let best = null;
+    let bestDist = Infinity;
+
+    for (let r = step; r <= maxRadius; r += step) {
+      for (let dx = -r; dx <= r; dx += step) {
+        for (const dy of (Math.abs(dx) === r ? rangeStep(-r, r, step) : [-r, r])) {
+          const c = clampToWorldBounds(targetX + dx, targetY + dy, l, w);
+          if (!hasItemOverlap(c.x, c.y, l, w, placed, ignoreUid, 0)) {
+            const dist = Math.hypot(c.x - targetX, c.y - targetY);
+            if (dist < bestDist) {
+              bestDist = dist;
+              best = c;
+            }
+          }
+        }
+      }
+      if (best) return best;
+    }
+
+    return findStagingSpot(l, w, placed.filter((p) => p.uid !== ignoreUid));
+  }
+
+  function rangeStep(min, max, step) {
+    const out = [];
+    for (let v = min; v <= max; v += step) out.push(v);
+    return out;
+  }
+
+  function zoneRank(z) {
+    if (z === 'front') return 0;
+    if (z === 'center') return 1;
+    if (z === 'auto') return 2;
+    if (z === 'rear') return 3;
+    return 2;
+  }
+
+  function findBestSpotForInstance(inst, placed) {
+    const T = state.truck;
+    const g = T.clearance;
+    const orients = inst.origW === inst.origD
+      ? [{ l: inst.origD, w: inst.origW, rotated: false }]
+      : [
+          { l: inst.origD, w: inst.origW, rotated: false },
+          { l: inst.origW, w: inst.origD, rotated: true },
+        ];
+
+    const xs = new Set([0]);
+    const ys = new Set([0]);
+    for (const p of placed) {
+      if (p.unplaced || !isInsideTruck(p, T)) continue;
+      xs.add(p.x + p.l + g);
+      xs.add(p.x);
+      ys.add(p.y + p.w + g);
+      ys.add(p.y);
+    }
+    const xList = Array.from(xs).filter((v) => v >= 0 && v < T.L).sort((a, b) => a - b);
+    const yList = Array.from(ys).filter((v) => v >= 0 && v < T.W).sort((a, b) => a - b);
+
+    let best = null;
+    const targetX = T.strategy === 'zone_priority'
+      ? (inst.zone === 'front' ? 0 : inst.zone === 'center' ? T.L * 0.35 : inst.zone === 'rear' ? T.L * 0.65 : 0)
+      : 0;
+
+    for (const ori of orients) {
+      if (ori.l > T.L || ori.w > T.W || inst.h > T.H) continue;
+      for (const cx of xList) {
+        if (cx + ori.l > T.L) continue;
+        for (const cy of yList) {
+          if (cy + ori.w > T.W) continue;
+          if (!isValidPos(cx, cy, ori.l, ori.w, placed)) continue;
+
+          // Base score: compact toward front (low X) and left wall (low Y)
+          const curMaxX = placed.reduce((m, p) => (p.unplaced || !isInsideTruck(p, T)) ? m : Math.max(m, p.x + p.l), 0);
+          const newMaxX = Math.max(curMaxX, cx + ori.l);
+          let score = cx * 8 + cy * 0.25 + (newMaxX - curMaxX) * 6;
+
+          if (T.strategy === 'zone_priority' && inst.zone !== 'auto') {
+            score = Math.abs(cx - targetX) * 6 + cx * 0.5 + cy * 0.1;
+          }
+
+          // Intelligence 1: Match orientation & align cleanly with same item type
+          const samePlaced = placed.filter((p) => !p.unplaced && p.itemId === inst.itemId && isInsideTruck(p, T));
+          if (samePlaced.length > 0) {
+            const sameOri = samePlaced.some((p) => p.rotated === ori.rotated);
+            if (sameOri) score -= 450; // Keep same case orientation consistent
+            const alignedX = samePlaced.some((p) => Math.abs(p.x - cx) <= 10);
+            const alignedY = samePlaced.some((p) => Math.abs(p.y - cy) <= 10);
+            if (alignedX || alignedY) score -= 220;
+            const adjacentSame = samePlaced.some((p) =>
+              (Math.abs((p.y + p.w + g) - cy) <= 15 || Math.abs((cy + ori.w + g) - p.y) <= 15) &&
+              Math.max(cx, p.x) < Math.min(cx + ori.l, p.x + p.l)
+            ) || samePlaced.some((p) =>
+              (Math.abs((p.x + p.l + g) - cx) <= 15 || Math.abs((cx + ori.l + g) - p.x) <= 15) &&
+              Math.max(cy, p.y) < Math.min(cy + ori.w, p.y + p.w)
+            );
+            if (adjacentSame) score -= 360; // Group identical cases neatly together
+          }
+
+          // Intelligence 2: Edge alignment with walls and neighbors for clean rows
+          if (cy === 0 || Math.abs(cy + ori.w - T.W) <= 15) score -= 180;
+          const flushEdge = placed.some((p) => {
+            if (p.unplaced || !isInsideTruck(p, T)) return false;
+            return Math.abs(p.x - cx) <= 10 || Math.abs(p.y - cy) <= 10 ||
+                   Math.abs((p.x + p.l) - (cx + ori.l)) <= 10 || Math.abs((p.y + p.w) - (cy + ori.w)) <= 10;
+          });
+          if (flushEdge) score -= 120;
+
+          // Intelligence 3: Monitor long-side contact to prevent bending under lashing
+          if (inst.isMonitor) {
+            const contact = calcLongSideContact(cx, cy, ori.l, ori.w, placed, T, g);
+            score -= contact.bestSideRatio * 2600 + contact.totalRatio * 1400;
+          }
+
+          // Slight preference for wide placement when equal to keep loaded length compact
+          if (ori.w > ori.l) score -= 25;
+
+          if (!best || score < best.score) {
+            best = { x: cx, y: cy, l: ori.l, w: ori.w, rotated: ori.rotated, score };
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  // Sync quantity change for a single item WITHOUT resetting any other item's position
+  function syncItemQuantity(itemId) {
+    const it = state.items.find((x) => x.id === itemId);
+    if (!it) return;
+    const T = state.truck;
+    const targetQty = safeInt(it.qty, 0);
+    const currentUnits = () => state.placements
+      .filter((p) => p.itemId === itemId)
+      .reduce((s, p) => s + (p.tiers === 2 ? 2 : 1), 0);
+
+    // Decreasing: remove unplaced first, then step down last stack (2 -> 1 -> delete)
+    while (currentUnits() > targetQty) {
+      const unplacedIdx = state.placements.findIndex((p) => p.itemId === itemId && p.unplaced);
+      if (unplacedIdx >= 0) {
+        const p = state.placements[unplacedIdx];
+        if (p.tiers === 2) {
+          p.tiers = 1;
+          p.h = p.unitH;
+        } else {
+          state.placements.splice(unplacedIdx, 1);
+        }
+        continue;
+      }
+
+      let lastIdx = -1;
+      for (let i = state.placements.length - 1; i >= 0; i--) {
+        if (state.placements[i].itemId === itemId) {
+          lastIdx = i;
+          break;
+        }
+      }
+      if (lastIdx < 0) break;
+
+      const p = state.placements[lastIdx];
+      if (p.tiers === 2) {
+        p.tiers = 1;
+        p.h = p.unitH;
+      } else {
+        state.placements.splice(lastIdx, 1);
+      }
+    }
+
+    // Increasing: top up an existing 1-tier stack if stackable & fits, else place in best open spot
+    const canDouble = it.stackable && it.stackMode === 2 && it.h * 2 <= T.H;
+    while (currentUnits() < targetQty) {
+      if (canDouble) {
+        const single = state.placements.find((p) => p.itemId === itemId && !p.unplaced && p.tiers === 1);
+        if (single) {
+          single.tiers = 2;
+          single.h = single.unitH * 2;
+          continue;
+        }
+      }
+
+      const inst = {
+        uid: `${it.id}_${uid()}`,
+        itemId: it.id,
+        name: it.name,
+        origW: it.w,
+        origD: it.d,
+        unitH: it.h,
+        h: it.h,
+        tiers: 1,
+        color: it.color,
+        zone: it.zone,
+        priority: it.priority,
+        isMonitor: isMonitorItem(it.name),
+      };
+
+      const best = findBestSpotForInstance(inst, state.placements);
+      if (best) {
+        state.placements.push({
+          uid: inst.uid,
+          itemId: inst.itemId,
+          name: inst.name,
+          x: best.x,
+          y: best.y,
+          l: best.l,
+          w: best.w,
+          unitH: inst.unitH,
+          h: inst.h,
+          tiers: 1,
+          color: inst.color,
+          zone: inst.zone,
+          priority: inst.priority,
+          rotated: best.rotated,
+          unplaced: false,
+        });
+      } else {
+        const stageSpot = findStagingSpot(inst.origD, inst.origW, state.placements);
+        state.placements.push({
+          uid: inst.uid,
+          itemId: inst.itemId,
+          name: inst.name,
+          x: stageSpot ? stageSpot.x : 0,
+          y: stageSpot ? stageSpot.y : 0,
+          l: inst.origD,
+          w: inst.origW,
+          unitH: inst.unitH,
+          h: inst.h,
+          tiers: 1,
+          color: inst.color,
+          zone: inst.zone,
+          priority: inst.priority,
+          rotated: false,
+          unplaced: !stageSpot,
+        });
+      }
+    }
+
+    saveState();
+    renderAll();
+  }
+
+  function autoPack() {
+    const T = state.truck;
+    const instances = [];
+
+    for (const it of state.items) {
+      const qty = safeInt(it.qty, 0);
+      if (qty <= 0) continue;
+
+      if (it.stackable && it.stackMode === 2 && it.h * 2 <= T.H) {
+        let rem = qty;
+        let idx = 0;
+        while (rem > 0) {
+          const tiers = rem >= 2 ? 2 : 1;
+          instances.push({
+            uid: `${it.id}_s${idx++}`,
+            itemId: it.id,
+            name: it.name,
+            origW: it.w,
+            origD: it.d,
+            unitH: it.h,
+            h: it.h * tiers,
+            tiers,
+            color: it.color,
+            zone: it.zone,
+            priority: it.priority,
+            isMonitor: isMonitorItem(it.name),
+          });
+          rem -= tiers;
+        }
+      } else {
+        for (let i = 0; i < qty; i++) {
+          instances.push({
+            uid: `${it.id}_${i}`,
+            itemId: it.id,
+            name: it.name,
+            origW: it.w,
+            origD: it.d,
+            unitH: it.h,
+            h: it.h,
+            tiers: 1,
+            color: it.color,
+            zone: it.zone,
+            priority: it.priority,
+            isMonitor: isMonitorItem(it.name),
+          });
+        }
+      }
+    }
+
+    instances.sort((a, b) => {
+      if (T.strategy === 'lashing' || T.strategy === 'zone_priority') {
+        const zr = zoneRank(a.zone) - zoneRank(b.zone);
+        if (zr !== 0) return zr;
+        return (b.origW * b.origD) - (a.origW * a.origD);
+      }
+      return (b.origW * b.origD) - (a.origW * a.origD);
+    });
+
+    const placed = [];
+    for (const inst of instances) {
+      const best = findBestSpotForInstance(inst, placed);
+      if (best) {
+        placed.push({
+          uid: inst.uid,
+          itemId: inst.itemId,
+          name: inst.name,
+          x: best.x,
+          y: best.y,
+          l: best.l,
+          w: best.w,
+          unitH: inst.unitH,
+          h: inst.h,
+          tiers: inst.tiers,
+          color: inst.color,
+          zone: inst.zone,
+          priority: inst.priority,
+          rotated: best.rotated,
+          unplaced: false,
+        });
+      } else {
+        const stageSpot = findStagingSpot(inst.origD, inst.origW, placed);
+        placed.push({
+          uid: inst.uid,
+          itemId: inst.itemId,
+          name: inst.name,
+          x: stageSpot ? stageSpot.x : 0,
+          y: stageSpot ? stageSpot.y : 0,
+          l: inst.origD,
+          w: inst.origW,
+          unitH: inst.unitH,
+          h: inst.h,
+          tiers: inst.tiers,
+          color: inst.color,
+          zone: inst.zone,
+          priority: inst.priority,
+          rotated: false,
+          unplaced: !stageSpot,
+        });
+      }
+    }
+
+    state.placements = placed;
+    if (T.strategy === 'lashing') {
+      compactForward(false);
+    }
+    saveState();
+    renderAll();
+  }
+
+  function compactForward(shouldSave = true) {
+    const g = state.truck.clearance;
+    // Only compact items that are currently inside the truck bed
+    const active = state.placements.filter((p) => !p.unplaced && isInsideTruck(p));
+
+    for (let pass = 0; pass < 3; pass++) {
+      active.sort((a, b) => (a.x - b.x) || (a.y - b.y));
+      let moved = false;
+
+      for (const p of active) {
+        let targetX = 0;
+        for (const q of active) {
+          if (q.uid === p.uid) continue;
+          const yOverlap = p.y < q.y + q.w + g && p.y + p.w + g > q.y;
+          if (yOverlap && q.x + q.l + g <= p.x) {
+            targetX = Math.max(targetX, q.x + q.l + g);
+          }
+        }
+        if (targetX < p.x && isValidPos(targetX, p.y, p.l, p.w, active, p.uid)) {
+          p.x = targetX;
+          moved = true;
+        }
+
+        let targetY = 0;
+        for (const q of active) {
+          if (q.uid === p.uid) continue;
+          const xOverlap = p.x < q.x + q.l + g && p.x + p.l + g > q.x;
+          if (xOverlap && q.y + q.w + g <= p.y) {
+            targetY = Math.max(targetY, q.y + q.w + g);
+          }
+        }
+        if (targetY < p.y && isValidPos(p.x, targetY, p.l, p.w, active, p.uid)) {
+          p.y = targetY;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+
+    if (shouldSave) {
+      saveState();
+      renderAll();
+      showToast('荷台内の機材を前側（キャビン側）へ詰めました');
+    }
+  }
+
+  function clearTruck() {
+    state.items.forEach((it) => { it.qty = 0; });
+    state.placements = [];
+    saveState();
+    renderAll();
+    showToast('荷台をカラにしました');
+  }
+
+  // --- Canvas Drawing ---
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  const stageWrap = document.getElementById('stageWrap');
+  let viewTransform = { scale: 1, ox: 0, oy: 0, cw: 800, ch: 600 };
+
+  function resizeCanvas() {
+    const rect = stageWrap.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(200, Math.floor(rect.width || 800));
+    const h = Math.max(200, Math.floor(rect.height || 600));
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    viewTransform.cw = w;
+    viewTransform.ch = h;
+    draw();
+  }
+
+  function computeTransform() {
+    const T = state.truck;
+    const cw = viewTransform.cw;
+    const ch = viewTransform.ch;
+    const padX = state.view === 'top' ? 160 : 80;
+    const padY = state.view === 'top' ? 130 : 100;
+    const baseScale = state.view === 'top'
+      ? Math.min((cw - padX) / T.W, (ch - padY) / T.L)
+      : Math.min((cw - padX) / T.L, (ch - padY) / T.H);
+    const scale = Math.max(0.03, baseScale * cam.zoom);
+
+    if (state.view === 'top') {
+      const boxW = T.W * scale;
+      const boxH = T.L * scale;
+      viewTransform.scale = scale;
+      viewTransform.ox = (cw - boxW) / 2 + cam.panX;
+      viewTransform.oy = (ch - boxH) / 2 + 24 + cam.panY;
+    } else {
+      const boxW = T.L * scale;
+      const boxH = T.H * scale;
+      viewTransform.scale = scale;
+      viewTransform.ox = (cw - boxW) / 2 + cam.panX;
+      viewTransform.oy = (ch - boxH) / 2 + cam.panY;
+    }
+  }
+
+  function roundRect(x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function draw() {
+    const { cw, ch } = viewTransform;
+    ctx.clearRect(0, 0, cw, ch);
+
+    // Tactical blueprint radar background
+    ctx.fillStyle = '#080E1A';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.055)';
+    ctx.lineWidth = 1;
+    const step = 32;
+    ctx.beginPath();
+    for (let x = 0; x < cw; x += step) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, ch);
+    }
+    for (let y = 0; y < ch; y += step) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(cw, y);
+    }
+    ctx.stroke();
+
+    computeTransform();
+    if (state.view === 'top') {
+      drawTopView(state.truck, viewTransform.scale, viewTransform.ox, viewTransform.oy);
+    } else {
+      drawSideView(state.truck, viewTransform.scale, viewTransform.ox, viewTransform.oy);
+    }
+  }
+
+  function drawTopView(T, scale, ox, oy) {
+    const bedW = T.W * scale;
+    const bedH = T.L * scale;
+    const cabH = Math.max(46, Math.min(82, bedH * 0.16));
+
+    ctx.save();
+
+    // Subtle staging area hint around truck bed
+    const padStage = 14;
+    ctx.fillStyle = 'rgba(255, 179, 0, 0.05)';
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = 'rgba(255, 179, 0, 0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(ox - 120, oy, 120 - padStage, bedH);
+    ctx.strokeRect(ox - 120, oy, 120 - padStage, bedH);
+    ctx.fillRect(ox + bedW + padStage, oy, 120 - padStage, bedH);
+    ctx.strokeRect(ox + bedW + padStage, oy, 120 - padStage, bedH);
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = 'rgba(255, 179, 0, 0.78)';
+    ctx.font = '500 10px "JetBrains Mono", "Noto Sans JP", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('仮置き', ox - 67, oy + 16);
+    ctx.fillText('仮置き', ox + bedW + 67, oy + 16);
+
+    // High-tech Cabin facing UP
+    ctx.fillStyle = '#11223E';
+    ctx.strokeStyle = '#00E5FF';
+    ctx.lineWidth = 2;
+    roundRect(ox + bedW * 0.06, oy - cabH - 6, bedW * 0.88, cabH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing Windshield visor
+    ctx.fillStyle = 'rgba(0, 229, 255, 0.28)';
+    ctx.strokeStyle = '#00E5FF';
+    ctx.lineWidth = 1.2;
+    roundRect(ox + bedW * 0.14, oy - cabH + 6, bedW * 0.72, cabH * 0.42, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Side Mirrors
+    ctx.fillStyle = '#00E5FF';
+    ctx.fillRect(ox + bedW * 0.06 - 9, oy - cabH + 14, 9, 12);
+    ctx.fillRect(ox + bedW * 0.94, oy - cabH + 14, 9, 12);
+
+    // Hazard strip above bumper
+    ctx.fillStyle = '#FFB300';
+    ctx.fillRect(ox + bedW * 0.22, oy - cabH - 9, bedW * 0.56, 3);
+
+    // Label Front
+    ctx.fillStyle = '#00E5FF';
+    ctx.font = '700 11px "JetBrains Mono", "Noto Sans JP", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('▲ FRONT / CABIN', ox + bedW / 2, oy - cabH - 16);
+
+    // Truck bed base
+    ctx.fillStyle = 'rgba(0, 229, 255, 0.05)';
+    roundRect(ox, oy, bedW, bedH, 3);
+    ctx.fill();
+
+    // Zone shading
+    if (state.showZones) {
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.06)';
+      ctx.fillRect(ox, oy, bedW, bedH * 0.35);
+      ctx.fillStyle = 'rgba(167, 139, 250, 0.06)';
+      ctx.fillRect(ox, oy + bedH * 0.35, bedW, bedH * 0.30);
+      ctx.fillStyle = 'rgba(255, 179, 0, 0.06)';
+      ctx.fillRect(ox, oy + bedH * 0.65, bedW, bedH * 0.35);
+
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.32)';
+      ctx.lineWidth = 1.2;
+      [0.35, 0.65].forEach((r) => {
+        ctx.beginPath();
+        ctx.moveTo(ox, oy + bedH * r);
+        ctx.lineTo(ox + bedW, oy + bedH * r);
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+    }
+
+    ctx.strokeStyle = '#00E5FF';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ox, oy, bedW, bedH);
+
+    // Label Rear
+    ctx.fillStyle = '#00E5FF';
+    ctx.font = '700 11px "JetBrains Mono", "Noto Sans JP", sans-serif';
+    ctx.fillText('▼ REAR / GATE', ox + bedW / 2, oy + bedH + 18);
+
+    const active = state.placements.filter((p) => !p.unplaced);
+    let maxLoadedX = 0;
+
+    if (!active.length) {
+      ctx.fillStyle = 'rgba(127, 160, 190, 0.7)';
+      ctx.font = '500 13px "JetBrains Mono", "Noto Sans JP", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('NO CARGO LOADED', ox + bedW / 2, oy + bedH / 2);
+    }
+
+    // Draw non-dragged items first, then dragged item on top
+    const ordered = drag && drag.mode === 'item'
+      ? [...active.filter((p) => p.uid !== drag.targetUid), ...active.filter((p) => p.uid === drag.targetUid)]
+      : active;
+
+    for (const p of ordered) {
+      const inside = isInsideTruck(p, T);
+      const tiers = p.tiers === 2 ? 2 : 1;
+      if (inside) maxLoadedX = Math.max(maxLoadedX, p.x + p.l);
+
+      const px = ox + p.y * scale;
+      const py = oy + p.x * scale;
+      const pw = p.w * scale;
+      const ph = p.l * scale;
+
+      ctx.save();
+      if (!inside) ctx.globalAlpha = 0.85;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(px, py, pw, ph);
+
+      // Subtle tactical corner/border highlight
+      ctx.strokeStyle = !inside ? '#FFB300' : p.zone === 'front' ? '#00E5FF' : p.zone === 'center' ? '#A78BFA' : p.zone === 'rear' ? '#FFB300' : '#E6F4FF';
+      ctx.lineWidth = !inside ? 2 : 1.6;
+      if (!inside) ctx.setLineDash([4, 3]);
+      ctx.strokeRect(px, py, pw, ph);
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Item label (auto-wrap & auto-fit inside the box)
+      if (pw > 18 && ph > 16) {
+        const padX = 4;
+        const padY = state.showBadges && pw > 28 && ph > 28 ? 19 : 3;
+        const availW = Math.max(8, pw - padX * 2);
+        const availH = Math.max(8, ph - padY - 3);
+        const centerY = py + padY + availH / 2;
+
+        const wrapText = (text, maxW, maxLines) => {
+          const lines = [];
+          let cur = '';
+          for (const ch of String(text || '')) {
+            const next = cur + ch;
+            if (cur && ctx.measureText(next).width > maxW) {
+              lines.push(cur);
+              cur = ch;
+              if (lines.length === maxLines - 1) break;
+            } else {
+              cur = next;
+            }
+          }
+          if (cur) lines.push(cur);
+          // Ellipsis if truncated
+          if (lines.join('').length < String(text || '').length && lines.length > 0) {
+            let last = lines[lines.length - 1];
+            while (last.length > 1 && ctx.measureText(last + '…').width > maxW) {
+              last = last.slice(0, -1);
+            }
+            lines[lines.length - 1] = last + '…';
+          }
+          return lines;
+        };
+
+        let fSize = Math.min(12.5, Math.max(7, Math.floor(Math.min(availW, availH) * 0.28)));
+        let lines = [];
+        const maxLines = availH >= 34 ? 3 : availH >= 22 ? 2 : 1;
+
+        while (fSize >= 6.5) {
+          ctx.font = `500 ${fSize}px "Noto Sans JP", sans-serif`;
+          lines = wrapText(p.name, availW - 4, maxLines);
+          const lineH = fSize * 1.22;
+          const totalH = lines.length * lineH;
+          const widest = Math.max(...lines.map((l) => ctx.measureText(l).width), 0);
+          if (totalH <= availH && widest <= availW - 2) break;
+          fSize -= 0.5;
+        }
+
+        ctx.font = `500 ${fSize}px "Noto Sans JP", sans-serif`;
+        const lineH = fSize * 1.22;
+        const totalH = lines.length * lineH;
+        const widest = Math.max(...lines.map((l) => ctx.measureText(l).width), 0);
+        const bgW = Math.min(availW, widest + 6);
+        const bgH = Math.min(availH, totalH + 4);
+
+        ctx.fillStyle = 'rgba(7, 11, 20, 0.86)';
+        ctx.fillRect(px + (pw - bgW) / 2, centerY - bgH / 2, bgW, bgH);
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.45)';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(px + (pw - bgW) / 2, centerY - bgH / 2, bgW, bgH);
+
+        ctx.fillStyle = '#F0FAFF';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const startY = centerY - ((lines.length - 1) * lineH) / 2;
+        lines.forEach((line, idx) => {
+          ctx.fillText(line, px + pw / 2, startY + idx * lineH);
+        });
+      }
+
+      // Badges
+      if (state.showBadges && pw > 28 && ph > 28) {
+        const zLbl = p.zone === 'front' ? '前' : p.zone === 'center' ? '中' : p.zone === 'rear' ? '後' : '自';
+        let badgeTxt = tiers === 2 ? `${zLbl}・2段` : `${zLbl}`;
+        if (!inside) badgeTxt = tiers === 2 ? '仮置・2段' : '仮置';
+        ctx.font = '500 9.5px "JetBrains Mono", "Noto Sans JP", sans-serif';
+        const bw = ctx.measureText(badgeTxt).width + 8;
+        ctx.fillStyle = !inside ? 'rgba(255, 179, 0, 0.92)' : tiers === 2 ? 'rgba(0, 255, 163, 0.92)' : 'rgba(0, 229, 255, 0.92)';
+        ctx.fillRect(px + 3, py + 3, bw, 15);
+        ctx.fillStyle = '#070B14';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badgeTxt, px + 7, py + 10.5);
+      }
+    }
+
+    // Right dimension line (Loaded length / Margin)
+    const dimX = ox + bedW + 18;
+    const loadedPx = maxLoadedX * scale;
+    if (maxLoadedX > 0) {
+      ctx.strokeStyle = '#00E5FF';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(dimX, oy);
+      ctx.lineTo(dimX, oy + loadedPx);
+      ctx.stroke();
+      ctx.fillStyle = '#00E5FF';
+      ctx.font = '500 11px "JetBrains Mono", "Noto Sans JP", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`積載 ${Math.round(maxLoadedX)}mm`, dimX + 6, oy + loadedPx / 2);
+    }
+
+    const margin = Math.max(0, T.L - maxLoadedX);
+    if (margin > 0) {
+      ctx.strokeStyle = '#FFB300';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(dimX, oy + loadedPx);
+      ctx.lineTo(dimX, oy + bedH);
+      ctx.stroke();
+      ctx.fillStyle = '#FFB300';
+      ctx.font = '500 11px "JetBrains Mono", "Noto Sans JP", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`余白 ${Math.round(margin)}mm`, dimX + 6, oy + loadedPx + (bedH - loadedPx) / 2);
+    }
+
+    ctx.restore();
+  }
+
+  function drawSideView(T, scale, ox, oy) {
+    const bedW = T.L * scale;
+    const bedH = T.H * scale;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 229, 255, 0.05)';
+    ctx.strokeStyle = '#00E5FF';
+    ctx.lineWidth = 2;
+    ctx.fillRect(ox, oy, bedW, bedH);
+    ctx.strokeRect(ox, oy, bedW, bedH);
+
+    // Cabin on left
+    ctx.fillStyle = '#11223E';
+    roundRect(ox - 52, oy + bedH * 0.25, 48, bedH * 0.75, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(0, 229, 255, 0.3)';
+    ctx.fillRect(ox - 46, oy + bedH * 0.32, 34, bedH * 0.22);
+
+    const active = state.placements.filter((p) => !p.unplaced && isInsideTruck(p, T));
+    for (const p of active) {
+      const px = ox + p.x * scale;
+      const pw = p.l * scale;
+      const tiers = p.tiers === 2 ? 2 : 1;
+      const singleH = p.unitH ? p.unitH : p.h / tiers;
+
+      for (let t = 0; t < tiers; t++) {
+        const ph = singleH * scale;
+        const py = oy + bedH - (t + 1) * ph;
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = t === 0 ? 0.80 : 0.94;
+        ctx.fillRect(px, py, pw, ph);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#E6F4FF';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(px, py, pw, ph);
+
+        if (pw > 30 && ph > 18) {
+          ctx.fillStyle = '#070B14';
+          ctx.font = '700 9.5px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const lbl = tiers === 2 ? `${p.name.slice(0, 6)}(${t + 1}段)` : p.name.slice(0, 8);
+          ctx.fillText(lbl, px + pw / 2, py + ph / 2);
+        }
+      }
+    }
+
+    ctx.fillStyle = '#00E5FF';
+    ctx.font = '500 11.5px "JetBrains Mono", "Noto Sans JP", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`◀ FRONT / CABIN　荷台内寸: 幅${T.W} × 長${T.L} × 高${T.H}mm　REAR / GATE ▶`, ox + bedW / 2, oy + bedH + 22);
+    ctx.restore();
+  }
+
+  function drawSideView(T, scale, ox, oy) {
+    const bedW = T.L * scale;
+    const bedH = T.H * scale;
+    ctx.save();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(ox, oy, bedW, bedH);
+    ctx.strokeRect(ox, oy, bedW, bedH);
+
+    // Cabin on left
+    ctx.fillStyle = '#38BDF8';
+    roundRect(ox - 52, oy + bedH * 0.25, 48, bedH * 0.75, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    const active = state.placements.filter((p) => !p.unplaced && isInsideTruck(p, T));
+    for (const p of active) {
+      const px = ox + p.x * scale;
+      const pw = p.l * scale;
+      const tiers = p.tiers === 2 ? 2 : 1;
+      const singleH = p.unitH ? p.unitH : p.h / tiers;
+
+      for (let t = 0; t < tiers; t++) {
+        const ph = singleH * scale;
+        const py = oy + bedH - (t + 1) * ph;
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = t === 0 ? 0.82 : 0.95;
+        ctx.fillRect(px, py, pw, ph);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#1E293B';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(px, py, pw, ph);
+
+        if (pw > 30 && ph > 18) {
+          ctx.fillStyle = '#0F172A';
+          ctx.font = '500 9.5px "M PLUS Rounded 1c", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const lbl = tiers === 2 ? `${p.name.slice(0, 6)}(${t + 1}段)` : p.name.slice(0, 8);
+          ctx.fillText(lbl, px + pw / 2, py + ph / 2);
+        }
+      }
+    }
+
+    ctx.fillStyle = '#1E293B';
+    ctx.font = '500 12px "M PLUS Rounded 1c", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`◀ 前側（キャビン）　荷台内寸: 幅${T.W} × 長${T.L} × 高${T.H}mm　後側（扉） ▶`, ox + bedW / 2, oy + bedH + 22);
+    ctx.restore();
+  }
+
+  // --- UI Rendering ---
+  function renderTruckControls() {
+    const sel = document.getElementById('truckPreset');
+    if (!sel.options.length) {
+      TRUCK_PRESETS.forEach((t) => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = t.name;
+        sel.appendChild(opt);
+      });
+    }
+    sel.value = state.truck.presetId;
+    document.getElementById('truckW').value = state.truck.W;
+    document.getElementById('truckL').value = state.truck.L;
+    document.getElementById('truckH').value = state.truck.H;
+    document.getElementById('clearanceSelect').value = String(state.truck.clearance);
+    document.getElementById('strategySelect').value = state.truck.strategy;
+  }
+
+  function renderPresets() {
+    const wrap = document.getElementById('presetWrap');
+    wrap.innerHTML = '';
+    ITEM_PRESETS.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.className = 'chip';
+      btn.textContent = `+ ${p.name}`;
+      btn.title = `${p.w}×${p.d}×H${p.h}mm`;
+      btn.onclick = () => {
+        let existing = state.items.find((it) => it.name === p.name);
+        if (existing) {
+          existing.qty += 1;
+        } else {
+          existing = sanitizeItem({ ...p, id: uid(), qty: 1 });
+          state.items.unshift(existing);
+        }
+        syncItemQuantity(existing.id);
+        showToast(`${p.name} を追加しました`);
+      };
+      wrap.appendChild(btn);
+    });
+  }
+
+  function renderEqList() {
+    const list = document.getElementById('eqList');
+    list.innerHTML = '';
+    const sorted = [...state.items].sort((a, b) => (b.qty > 0 ? 1 : 0) - (a.qty > 0 ? 1 : 0));
+    sorted.forEach((it) => {
+      const row = document.createElement('div');
+      row.className = 'eq-row';
+      row.style.opacity = it.qty > 0 ? '1' : '0.72';
+      const monBadge = isMonitorItem(it.name) ? '<span class="eq-tag mon">長手密着</span>' : '';
+      const stkBadge = it.stackable ? '<span class="eq-tag stk">2段可</span>' : '';
+      const stackSel = it.stackable
+        ? `<select class="mini-select" data-stack="${it.id}" title="段数切替">
+             <option value="1" ${it.stackMode !== 2 ? 'selected' : ''}>1段</option>
+             <option value="2" ${it.stackMode === 2 ? 'selected' : ''}>2段</option>
+           </select>`
+        : '';
+
+      row.innerHTML = `
+        <div class="eq-top">
+          <div class="eq-name-wrap">
+            <span class="swatch" style="background:${it.color}"></span>
+            <div style="min-width:0;">
+              <div class="eq-name">${it.name}${monBadge}${stkBadge}</div>
+              <div class="eq-dim">${it.w}×${it.d}×H${it.h}mm</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:3px;">
+            <button class="btn btn-icon" data-edit="${it.id}" title="編集">✏️</button>
+            <button class="btn btn-icon" data-del="${it.id}" title="削除">🗑️</button>
+          </div>
+        </div>
+        <div class="eq-controls">
+          <div class="qty-box">
+            <button class="qty-btn" data-dec="${it.id}">－</button>
+            <input type="number" class="qty-input" min="0" value="${it.qty}" data-qty="${it.id}" />
+            <button class="qty-btn" data-inc="${it.id}">＋</button>
+          </div>
+          <div style="display:flex;gap:4px;align-items:center;">
+            ${stackSel}
+            <select class="mini-select" data-zone="${it.id}">
+              <option value="auto" ${it.zone === 'auto' ? 'selected' : ''}>おまかせ</option>
+              <option value="front" ${it.zone === 'front' ? 'selected' : ''}>前側</option>
+              <option value="center" ${it.zone === 'center' ? 'selected' : ''}>中央</option>
+              <option value="rear" ${it.zone === 'rear' ? 'selected' : ''}>後側</option>
+            </select>
+          </div>
+        </div>
+      `;
+      list.appendChild(row);
+    });
+
+    list.querySelectorAll('[data-dec]').forEach((b) => {
+      b.onclick = () => {
+        const it = state.items.find((x) => x.id === b.dataset.dec);
+        if (it && it.qty > 0) {
+          it.qty -= 1;
+          syncItemQuantity(it.id);
+        }
+      };
+    });
+    list.querySelectorAll('[data-inc]').forEach((b) => {
+      b.onclick = () => {
+        const it = state.items.find((x) => x.id === b.dataset.inc);
+        if (it) {
+          it.qty += 1;
+          syncItemQuantity(it.id);
+        }
+      };
+    });
+    list.querySelectorAll('[data-qty]').forEach((inp) => {
+      inp.onchange = () => {
+        const it = state.items.find((x) => x.id === inp.dataset.qty);
+        if (it) {
+          it.qty = safeInt(inp.value, 0);
+          syncItemQuantity(it.id);
+        }
+      };
+    });
+    list.querySelectorAll('[data-stack]').forEach((sel) => {
+      sel.onchange = () => {
+        const it = state.items.find((x) => x.id === sel.dataset.stack);
+        if (it) {
+          it.stackMode = Number(sel.value) === 2 ? 2 : 1;
+          autoPack();
+        }
+      };
+    });
+    list.querySelectorAll('[data-zone]').forEach((sel) => {
+      sel.onchange = () => {
+        const it = state.items.find((x) => x.id === sel.dataset.zone);
+        if (it) {
+          it.zone = sel.value;
+          state.placements.filter((p) => p.itemId === it.id).forEach((p) => { p.zone = it.zone; });
+          saveState();
+          renderKPIs();
+          draw();
+        }
+      };
+    });
+    list.querySelectorAll('[data-edit]').forEach((b) => {
+      b.onclick = () => openItemModal(b.dataset.edit);
+    });
+    list.querySelectorAll('[data-del]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.del;
+        state.items = state.items.filter((x) => x.id !== id);
+        state.placements = state.placements.filter((p) => p.itemId !== id);
+        saveState();
+        renderAll();
+      };
+    });
+  }
+
+  function renderKPIs() {
+    const T = state.truck;
+    const totalUnits = state.placements.reduce((s, p) => s + (p.tiers === 2 ? 2 : 1), 0);
+    const inTruck = state.placements.filter((p) => !p.unplaced && isInsideTruck(p, T));
+    const staged = state.placements.filter((p) => isStaged(p));
+    const unplaced = state.placements.filter((p) => p.unplaced);
+
+    const inTruckUnits = inTruck.reduce((s, p) => s + (p.tiers === 2 ? 2 : 1), 0);
+    const stagedUnits = staged.reduce((s, p) => s + (p.tiers === 2 ? 2 : 1), 0);
+    const unplacedUnits = unplaced.reduce((s, p) => s + (p.tiers === 2 ? 2 : 1), 0);
+
+    const maxLen = inTruck.reduce((m, p) => Math.max(m, p.x + p.l), 0);
+    const margin = Math.max(0, T.L - maxLen);
+    const areaUsed = inTruck.reduce((s, p) => s + p.l * p.w, 0);
+    const areaPct = T.L * T.W > 0 ? Math.round((areaUsed / (T.L * T.W)) * 100) : 0;
+
+    document.getElementById('kpiCount').textContent = `${inTruckUnits} / ${totalUnits}`;
+    document.getElementById('kpiUnplaced').textContent = `未配置: ${unplacedUnits}個 / 仮置: ${stagedUnits}個`;
+    document.getElementById('kpiLen').textContent = `${Math.round(maxLen)} mm`;
+    document.getElementById('kpiMargin').textContent = `後方余白: ${Math.round(margin)} mm`;
+    document.getElementById('kpiArea').textContent = `${areaPct}%`;
+
+    const weakMonitors = inTruck.filter((p) => {
+      if (!isMonitorItem(p.name)) return false;
+      const c = calcLongSideContact(p.x, p.y, p.l, p.w, inTruck, T, T.clearance, p.uid);
+      return c.bestSideRatio < 0.7;
+    });
+
+    const adv = [];
+    if (totalUnits === 0) {
+      adv.push('<span class="badge info">荷台はカラです。左のリストから数量を増やしてください</span>');
+    } else {
+      if (unplacedUnits > 0) adv.push(`<span class="badge warn">⚠️ ${unplacedUnits}個が積みきれません</span>`);
+      if (stagedUnits > 0) adv.push(`<span class="badge stage">📦 仮置き中: ${stagedUnits}個（トラック外）</span>`);
+      if (weakMonitors.length > 0) {
+        adv.push(`<span class="badge warn">⚠️ モニター${weakMonitors.length}枠の長手面が浮いています（折れ注意）</span>`);
+      } else if (inTruck.some((p) => isMonitorItem(p.name))) {
+        adv.push('<span class="badge ok">✅ モニター長手面 密着OK</span>');
+      }
+      if (unplacedUnits === 0 && stagedUnits === 0) adv.push('<span class="badge ok">✅ 全機材積載OK！</span>');
+      if (maxLen > 0) adv.push(`<span class="badge info">🎯 ラッシング目安: 奥から ${Math.round(maxLen)}mm 付近で固定</span>`);
+    }
+    document.getElementById('adviceBar').innerHTML = adv.join(' ');
+
+    // Print sheet
+    const ps = document.getElementById('printSheet');
+    const rows = inTruck
+      .slice()
+      .sort((a, b) => a.x - b.x)
+      .map((p, i) => `<tr><td>${i + 1}</td><td>${p.name}</td><td>${p.l}×${p.w}×H${p.unitH || p.h}</td><td>${p.tiers === 2 ? '2段(2個)' : '1段(1個)'}</td><td>${p.zone}</td></tr>`)
+      .join('');
+    ps.innerHTML = `<h3>積み込み指示書（積載長: ${Math.round(maxLen)}mm / 後方余白: ${Math.round(margin)}mm / 隙間: ${T.clearance}mm）</h3>
+      <table><thead><tr><th>順</th><th>機材名</th><th>寸法(mm)</th><th>段数</th><th>エリア</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  function renderAll() {
+    renderTruckControls();
+    renderEqList();
+    renderKPIs();
+    draw();
+  }
+
+  // --- Pointer Interactions (Bump -> Over-pull to jump over items & truck bed walls) ---
+  function screenToWorld(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const { scale, ox, oy } = viewTransform;
+    return {
+      x: (sy - oy) / scale,
+      y: (sx - ox) / scale,
+    };
+  }
+
+  function hitItem(wx, wy) {
+    if (state.view !== 'top') return null;
+    const active = state.placements.filter((p) => !p.unplaced);
+    for (let i = active.length - 1; i >= 0; i--) {
+      const p = active[i];
+      if (wx >= p.x && wx <= p.x + p.l && wy >= p.y && wy <= p.y + p.w) return p;
+    }
+    return null;
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const pt = screenToWorld(e.clientX, e.clientY);
+    const hit = hitItem(pt.x, pt.y);
+    canvas.setPointerCapture(e.pointerId);
+    stageWrap.classList.add('dragging');
+    if (hit) {
+      drag = {
+        mode: 'item',
+        targetUid: hit.uid,
+        startWx: pt.x,
+        startWy: pt.y,
+        origX: hit.x,
+        origY: hit.y,
+        startInside: isInsideTruck(hit),
+        crossedBed: false,
+        pushProgress: 0,
+        blockedEdge: null,
+      };
+    } else {
+      drag = {
+        mode: 'pan',
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origPanX: cam.panX,
+        origPanY: cam.panY,
+      };
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (drag.mode === 'pan') {
+      cam.panX = drag.origPanX + (e.clientX - drag.startClientX);
+      cam.panY = drag.origPanY + (e.clientY - drag.startClientY);
+      draw();
+      return;
+    }
+    if (drag.mode !== 'item') return;
+
+    const pt = screenToWorld(e.clientX, e.clientY);
+    const item = state.placements.find((p) => p.uid === drag.targetUid);
+    if (!item) return;
+
+    const T = state.truck;
+    const rawX = Math.round((drag.origX + (pt.x - drag.startWx)) / 10) * 10;
+    const rawY = Math.round((drag.origY + (pt.y - drag.startWy)) / 10) * 10;
+    const worldClamped = clampToWorldBounds(rawX, rawY, item.l, item.w);
+    let targetX = worldClamped.x;
+    let targetY = worldClamped.y;
+
+    // 1) Truck bed border bump + over-pull (~320mm) to cross outside or back inside
+    const bedMinX = 0;
+    const bedMaxX = Math.max(0, T.L - item.l);
+    const bedMinY = 0;
+    const bedMaxY = Math.max(0, T.W - item.w);
+    drag.pushProgress = 0;
+    drag.blockedEdge = null;
+
+    if (drag.startInside && !drag.crossedBed) {
+      const overRight = rawY - bedMaxY;
+      const overLeft  = bedMinY - rawY;
+      const overRear  = rawX - bedMaxX;
+      const maxOver = Math.max(overRight, overLeft, overRear);
+      if (maxOver >= OVERPULL_THRESHOLD_MM) {
+        drag.crossedBed = true; // Break through wall to staging area
+      } else {
+        targetX = Math.max(bedMinX, Math.min(bedMaxX, targetX));
+        targetY = Math.max(bedMinY, Math.min(bedMaxY, targetY));
+        if (maxOver > SNAP_DEADZONE_MM) {
+          drag.pushProgress = maxOver / OVERPULL_THRESHOLD_MM;
+          if (overRight === maxOver) drag.blockedEdge = 'right';
+          else if (overLeft === maxOver) drag.blockedEdge = 'left';
+          else drag.blockedEdge = 'rear';
+        }
+      }
+    } else if (!drag.startInside && !drag.crossedBed) {
+      // Starting outside: bump at outer face of the truck wall until pushed past ~320mm
+      const wasLeft  = drag.origY + item.w <= 0;
+      const wasRight = drag.origY >= T.W;
+      const wasRear  = drag.origX >= T.L;
+      const intoLeft  = wasLeft  && (rawY + item.w > 0);
+      const intoRight = wasRight && (rawY < T.W);
+      const intoRear  = wasRear  && (rawX < T.L);
+      const pushDepth = Math.max(
+        intoLeft  ? (rawY + item.w) : 0,
+        intoRight ? (T.W - rawY) : 0,
+        intoRear  ? (T.L - rawX) : 0
+      );
+      if (pushDepth >= OVERPULL_THRESHOLD_MM) {
+        drag.crossedBed = true; // Cross back inside the truck bed
+      } else {
+        if (intoLeft)  targetY = -item.w;
+        if (intoRight) targetY = T.W;
+        if (intoRear)  targetX = T.L;
+        if (pushDepth > SNAP_DEADZONE_MM) {
+          drag.pushProgress = pushDepth / OVERPULL_THRESHOLD_MM;
+          if (intoLeft) drag.blockedEdge = 'right';
+          else if (intoRight) drag.blockedEdge = 'left';
+          else if (intoRear) drag.blockedEdge = 'front';
+        }
+      }
+    }
+
+    // 2) Item-to-item bump + over-pull (~320mm) to jump over another item
+    const distFromCurrent = Math.hypot(targetX - item.x, targetY - item.y);
+    if (!hasItemOverlap(targetX, targetY, item.l, item.w, state.placements, item.uid, 0)) {
+      item.x = targetX;
+      item.y = targetY;
+    } else if (distFromCurrent >= OVERPULL_THRESHOLD_MM) {
+      // Keep pushing past threshold -> jump over obstacle
+      item.x = targetX;
+      item.y = targetY;
+      drag.pushProgress = 0;
+    } else {
+      if (distFromCurrent > SNAP_DEADZONE_MM) {
+        drag.pushProgress = Math.max(drag.pushProgress, distFromCurrent / OVERPULL_THRESHOLD_MM);
+      }
+      if (!hasItemOverlap(targetX, item.y, item.l, item.w, state.placements, item.uid, 0)) {
+        // Smooth slide along X
+        item.x = targetX;
+      } else if (!hasItemOverlap(item.x, targetY, item.l, item.w, state.placements, item.uid, 0)) {
+        // Smooth slide along Y
+        item.y = targetY;
+      }
+    }
+
+    draw();
+  });
+
+  canvas.addEventListener('pointerup', () => {
+    if (drag && drag.mode === 'item') {
+      const item = state.placements.find((p) => p.uid === drag.targetUid);
+      if (item && hasItemOverlap(item.x, item.y, item.l, item.w, state.placements, item.uid, 0)) {
+        const snap = findNearestFreeSpot(item.x, item.y, item.l, item.w, state.placements, item.uid);
+        if (snap) {
+          item.x = snap.x;
+          item.y = snap.y;
+          showToast('重なりを避けて空き位置に配置しました');
+        } else {
+          item.x = drag.origX;
+          item.y = drag.origY;
+          showToast('空きスペースがないため元の位置に戻しました');
+        }
+      }
+      saveState();
+      renderKPIs();
+      draw();
+    }
+    drag = null;
+    stageWrap.classList.remove('dragging');
+  });
+
+  canvas.addEventListener('dblclick', (e) => {
+    const pt = screenToWorld(e.clientX, e.clientY);
+    const hit = hitItem(pt.x, pt.y);
+    if (hit) rotateItem(hit);
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    cam.zoom = Math.max(0.4, Math.min(3.5, cam.zoom * factor));
+    draw();
+  }, { passive: false });
+
+  function rotateItem(p) {
+    const nl = p.w;
+    const nw = p.l;
+    const insideNow = isInsideTruck(p);
+    const fitsBed = p.x + nl <= state.truck.L && p.y + nw <= state.truck.W;
+    if ((!insideNow || fitsBed) && !hasItemOverlap(p.x, p.y, nl, nw, state.placements, p.uid, 0)) {
+      p.l = nl;
+      p.w = nw;
+      p.rotated = !p.rotated;
+      saveState();
+      renderKPIs();
+      draw();
+    } else {
+      showToast('他の荷物や壁に当たるため回転できません');
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.key.toLowerCase() === 'r' && drag && drag.mode === 'item') {
+      const hit = state.placements.find((p) => p.uid === drag.targetUid);
+      if (hit) rotateItem(hit);
+    }
+  });
+
+  // --- Modal Logic ---
+  function openItemModal(id = null) {
+    editingId = id;
+    const m = document.getElementById('itemModal');
+    const it = id ? state.items.find((x) => x.id === id) : null;
+    document.getElementById('itemModalTitle').textContent = it ? '機材を編集' : '機材を追加';
+    document.getElementById('mName').value = it ? it.name : '';
+    document.getElementById('mW').value = it ? it.w : 600;
+    document.getElementById('mD').value = it ? it.d : 1000;
+    document.getElementById('mH').value = it ? it.h : 750;
+    document.getElementById('mQty').value = it ? it.qty : 1;
+    document.getElementById('mStack').value = it ? String(it.stackMode || 1) : '1';
+    document.getElementById('mColor').value = it ? it.color : '#38BDF8';
+    document.getElementById('mZone').value = it ? it.zone : 'auto';
+    m.classList.add('show');
+  }
+
+  document.getElementById('btnAddCustom').onclick = () => openItemModal(null);
+  document.getElementById('mCancel').onclick = () => document.getElementById('itemModal').classList.remove('show');
+  document.getElementById('mSave').onclick = () => {
+    const obj = sanitizeItem({
+      id: editingId || uid(),
+      name: document.getElementById('mName').value.trim() || '機材',
+      w: document.getElementById('mW').value,
+      d: document.getElementById('mD').value,
+      h: document.getElementById('mH').value,
+      qty: document.getElementById('mQty').value,
+      stackMode: Number(document.getElementById('mStack').value),
+      color: document.getElementById('mColor').value,
+      zone: document.getElementById('mZone').value,
+    });
+    if (editingId) {
+      const idx = state.items.findIndex((x) => x.id === editingId);
+      if (idx >= 0) state.items[idx] = obj;
+      document.getElementById('itemModal').classList.remove('show');
+      autoPack();
+    } else {
+      state.items.unshift(obj);
+      document.getElementById('itemModal').classList.remove('show');
+      syncItemQuantity(obj.id);
+    }
+    showToast('機材を保存しました');
+  };
+
+  // --- CSV Modal ---
+  document.getElementById('btnCsvOpen').onclick = () => document.getElementById('csvModal').classList.add('show');
+  document.getElementById('csvCancel').onclick = () => document.getElementById('csvModal').classList.remove('show');
+  document.getElementById('csvApply').onclick = () => {
+    const text = document.getElementById('csvInput').value.trim();
+    if (!text) return;
+    const lines = text.split(/\r?\n/);
+    let count = 0;
+    for (const line of lines) {
+      const cols = line.split(/[,\t]/).map((c) => c.trim());
+      if (cols.length < 4 || isNaN(Number(cols[1]))) continue;
+      const zStr = cols[5] || '';
+      const zone = zStr.includes('前') ? 'front' : zStr.includes('中') ? 'center' : zStr.includes('後') ? 'rear' : 'auto';
+      const item = sanitizeItem({
+        name: cols[0],
+        w: cols[1],
+        d: cols[2],
+        h: cols[3],
+        qty: cols[4] || 1,
+        zone,
+        color: '#38BDF8',
+      });
+      state.items.unshift(item);
+      syncItemQuantity(item.id);
+      count++;
+    }
+    document.getElementById('csvModal').classList.remove('show');
+    if (count > 0) showToast(`${count}種類の機材を取り込みました`);
+  };
+
+  // --- Event Bindings ---
+  document.getElementById('truckPreset').onchange = (e) => {
+    const p = TRUCK_PRESETS.find((t) => t.id === e.target.value);
+    if (p) {
+      state.truck.presetId = p.id;
+      if (p.id !== 'custom') {
+        state.truck.L = p.L;
+        state.truck.W = p.W;
+        state.truck.H = p.H;
+      }
+      autoPack();
+    }
+  };
+  ['truckW', 'truckL', 'truckH'].forEach((id) => {
+    document.getElementById(id).onchange = (e) => {
+      const key = id.replace('truck', '');
+      state.truck[key] = safeInt(e.target.value, state.truck[key]);
+      state.truck.presetId = 'custom';
+      autoPack();
+    };
+  });
+  document.getElementById('clearanceSelect').onchange = (e) => {
+    state.truck.clearance = safeInt(e.target.value, 0);
+    autoPack();
+  };
+  document.getElementById('strategySelect').onchange = (e) => {
+    state.truck.strategy = e.target.value;
+    autoPack();
+  };
+
+  document.getElementById('btnAutoPack').onclick = () => {
+    autoPack();
+    showToast('自動配置を実行しました');
+  };
+  document.getElementById('btnCompact').onclick = () => compactForward(true);
+  document.getElementById('btnClearTruck').onclick = () => clearTruck();
+  document.getElementById('btnClearList').onclick = () => clearTruck();
+  document.getElementById('btnResetSample').onclick = () => {
+    state.items = buildSampleItems();
+    autoPack();
+    showToast('初期サンプルに戻しました');
+  };
+  document.getElementById('btnToggleSidebar').onclick = () => {
+    document.getElementById('sidebar').classList.toggle('collapsed');
+    setTimeout(resizeCanvas, 220);
+  };
+  document.querySelectorAll('.tab').forEach((t) => {
+    t.onclick = () => {
+      document.querySelectorAll('.tab').forEach((x) => x.classList.remove('active'));
+      t.classList.add('active');
+      state.view = t.dataset.view;
+      cam = { zoom: 1, panX: 0, panY: 0 };
+      draw();
+    };
+  });
+  document.getElementById('chkZones').onchange = (e) => { state.showZones = e.target.checked; draw(); };
+  document.getElementById('chkBadges').onchange = (e) => { state.showBadges = e.target.checked; draw(); };
+  document.getElementById('btnZoomIn').onclick = () => { cam.zoom = Math.min(3.5, cam.zoom * 1.15); draw(); };
+  document.getElementById('btnZoomOut').onclick = () => { cam.zoom = Math.max(0.4, cam.zoom / 1.15); draw(); };
+  document.getElementById('btnZoomFit').onclick = () => { cam = { zoom: 1, panX: 0, panY: 0 }; draw(); };
+  document.getElementById('btnFullscreen').onclick = () => {
+    document.getElementById('workspace').classList.toggle('fullscreen');
+    setTimeout(resizeCanvas, 80);
+  };
+
+  document.getElementById('btnExportPng').onclick = () => {
+    const a = document.createElement('a');
+    a.download = 'truck-layout.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  };
+  document.getElementById('btnPrint').onclick = () => window.print();
+  document.getElementById('btnExportJson').onclick = () => {
+    const blob = new Blob([JSON.stringify({ truck: state.truck, items: state.items, placements: state.placements }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'truck-loader-data.json';
+    a.click();
+  };
+  document.getElementById('btnImportJson').onclick = () => document.getElementById('fileJson').click();
+  document.getElementById('fileJson').onchange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const d = JSON.parse(String(reader.result));
+        if (d.truck) state.truck = sanitizeTruck(d.truck);
+        if (Array.isArray(d.items)) state.items = d.items.map(sanitizeItem);
+        if (Array.isArray(d.placements)) state.placements = d.placements;
+        renderAll();
+        saveState();
+        showToast('JSONデータを読み込みました');
+      } catch (_) {
+        showToast('JSONの読み込みに失敗しました');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  // --- Boot ---
+  loadState();
+  renderPresets();
+  if (!state.placements.length && state.items.some((i) => i.qty > 0)) {
+    autoPack();
+  } else {
+    renderAll();
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => resizeCanvas());
+    ro.observe(stageWrap);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+})();
+</script>
+</body>
+</html>
